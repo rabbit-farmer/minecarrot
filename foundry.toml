@@ -1,0 +1,50 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["dependencies"]
+test = "test"
+script = "script"
+cache_path = "cache"
+
+solc_version = "0.8.30"
+optimizer = true
+optimizer_runs = 200
+
+verbosity = 2
+gas_reports = ["*"]
+
+remappings = [
+    "@openzeppelin/contracts/=dependencies/@openzeppelin-contracts-5.1.0/",
+    "forge-std/=dependencies/forge-std-1.9.5/src/",
+]
+
+# Soldeer dependencies (pulled with `forge soldeer install`; soldeer.lock committed)
+[dependencies]
+forge-std = "1.9.5"
+"@openzeppelin-contracts" = "5.1.0"
+
+[rpc_endpoints]
+megaeth = "${RPC_URL}"
+
+[fmt]
+line_length = 100
+tab_width = 4
+bracket_spacing = true
+int_types = "long"
+multiline_func_header = "all"
+quote_style = "double"
+number_underscore = "thousands"
+override_spacing = true
+wrap_comments = true
+
+[fuzz]
+seed = "0x1234"
+
+# CI profile — faster fuzz for PR/push checks
+[profile.ci]
+fuzz = { runs = 128 }
+
+# Production profile — maximum optimization for mainnet deploys
+[profile.production]
+optimizer_runs = 1000000
+via_ir = true
