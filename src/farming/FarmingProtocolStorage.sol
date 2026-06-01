@@ -28,7 +28,7 @@ abstract contract FarmingProtocolStorage is Ownable2Step, ReentrancyGuardTransie
     mapping(uint32 => Round) public rounds;
 
     mapping(uint32 => mapping(address => UserRoundData)) internal userRoundData;
-    mapping(uint32 => mapping(uint32 => address)) internal seederByIndex;
+    mapping(uint32 => mapping(uint32 => address)) public seederByIndex;
     mapping(uint32 => FarmStats[GRID_SIZE]) internal farmStats;
 
     mapping(address => UserRewardData) public userRewardData;

@@ -8,8 +8,7 @@ import "./farming/FarmingProtocolTypes.sol";
 contract AutoFarmer is ReentrancyGuardTransient {
     enum Strategy {
         RANDOM,
-        PREFERRED,
-        DISCRETIONARY
+        PREFERRED
     }
 
     struct Config {
@@ -34,7 +33,6 @@ contract AutoFarmer is ReentrancyGuardTransient {
     error InsufficientBalance();
     error InvalidFarmMask();
     error InvalidAmountPerFarm();
-    error TooManyBlocks();
     error NoRoundsRemaining();
     error RoundIdOverflow();
     error NoPendingRefund();
@@ -233,9 +231,9 @@ contract AutoFarmer is ReentrancyGuardTransient {
         emit PendingRefundClaimed(msg.sender, recipient, pendingRefund);
     }
 
-    function seedFor(address user, uint8[] calldata farmIds) external nonReentrant {
+    function seedFor(address user) external nonReentrant {
         if (msg.sender != configs[user].executor) revert NotExecutor();
-        uint96 fee = _executeSeed(user, farmIds);
+        uint96 fee = _executeSeed(user);
 
         if (fee > 0) {
             (bool success, ) = msg.sender.call{value: fee}("");
@@ -243,11 +241,7 @@ contract AutoFarmer is ReentrancyGuardTransient {
         }
     }
 
-    function batchSeed(
-        address[] calldata users,
-        uint8[][] calldata farmIdsPerUser
-    ) external nonReentrant {
-        if (users.length != farmIdsPerUser.length) revert InvalidSeedAmount();
+    function batchSeed(address[] calldata users) external nonReentrant {
         if (gasleft() < MIN_GAS_FOR_BATCH) revert InsufficientBatchGas();
 
         uint256 totalFees = 0;
@@ -262,7 +256,7 @@ contract AutoFarmer is ReentrancyGuardTransient {
             if (configs[users[i]].executor != msg.sender) continue;
 
             uint256 gasToForward = gasleft() - reserve;
-            try this.seedForInternal{gas: gasToForward}(users[i], farmIdsPerUser[i]) returns (uint96 fee) {
+            try this.seedForInternal{gas: gasToForward}(users[i]) returns (uint96 fee) {
                 totalFees += fee;
             } catch (bytes memory reason) {
                 emit BatchSeedFailed(users[i], reason);
@@ -275,16 +269,13 @@ contract AutoFarmer is ReentrancyGuardTransient {
         }
     }
 
-    function seedForInternal(address user, uint8[] calldata farmIds) external returns (uint96) {
+    function seedForInternal(address user) external returns (uint96) {
         if (msg.sender != address(this)) revert OnlySelfCall();
-        return _executeSeed(user, farmIds);
+        return _executeSeed(user);
     }
 
     // slither-disable-next-line arbitrary-send-eth
-    function _executeSeed(
-        address user,
-        uint8[] calldata farmIds
-    ) internal returns (uint96) {
+    function _executeSeed(address user) internal returns (uint96) {
         Config storage cfg = configs[user];
         if (!cfg.active) revert ConfigNotActive();
         if (cfg.remainingRounds == 0) revert NoRoundsRemaining();
@@ -298,7 +289,7 @@ contract AutoFarmer is ReentrancyGuardTransient {
         if (block.timestamp >= startTime + ROUND_DURATION) revert RoundExpired();
         if (cfg.lastSeededRound == roundId) revert AlreadySeededThisRound();
 
-        uint8[] memory seedFarms = _getSeedFarms(user, roundId, cfg.strategy, cfg.farmMask, farmIds);
+        uint8[] memory seedFarms = _getSeedFarms(user, roundId, cfg.strategy, cfg.farmMask);
         if (seedFarms.length == 0) revert InvalidSeedAmount();
 
         uint96 fee = cfg.fee;
@@ -333,25 +324,12 @@ contract AutoFarmer is ReentrancyGuardTransient {
         address user,
         uint32 roundId,
         Strategy strategy,
-        uint32 farmMask,
-        uint8[] calldata providedFarms
+        uint32 farmMask
     ) internal view returns (uint8[] memory) {
         if (strategy == Strategy.RANDOM) {
             return _generateRandomFarms(user, roundId, farmMask);
-        } else if (strategy == Strategy.PREFERRED) {
-            return _maskToFarmIds(farmMask);
-        } else {
-            uint8 numFarms = uint8(farmMask & 0xFF);
-            if (numFarms == 0) numFarms = 1;
-            if (numFarms > GRID_SIZE) numFarms = GRID_SIZE;
-            if (providedFarms.length != numFarms) revert TooManyBlocks();
-
-            uint8[] memory result = new uint8[](providedFarms.length);
-            for (uint8 i = 0; i < providedFarms.length; i++) {
-                result[i] = providedFarms[i];
-            }
-            return result;
         }
+        return _maskToFarmIds(farmMask);
     }
 
     function _getRoundState(uint32 roundId) internal view returns (uint40 startTime, RoundState state) {

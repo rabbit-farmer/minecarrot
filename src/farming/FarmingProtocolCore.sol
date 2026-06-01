@@ -158,16 +158,13 @@ abstract contract FarmingProtocolCore is FarmingProtocolStorage {
                 (emittedCarrotPotAmount, newPool, carrotReward) = _mintRoundCarrot(carrotPotPayout, newPool);
                 newPool += CARROTPOT_INCREMENT;
             }
-            // Single SSTORE — packed slot with protocolRevenueBalance.
             carrotPotPool = newPool;
             protocolRevenueBalance += revenueAdd;
         }
 
-        // Single SSTORE — netPool + carrotReward share a slot.
         round.netPool = netPool;
         round.carrotReward = carrotReward;
 
-        // Adjacent writes to slot 0 — optimizer batches into one SSTORE.
         round.winningBlock = winningBlock;
         round.carrotPotTriggered = carrotPotTriggered;
         round.mode = mode;
@@ -363,7 +360,6 @@ abstract contract FarmingProtocolCore is FarmingProtocolStorage {
             }
         }
 
-        // Both claim flags written together for optimizer batching.
         urd.nativeClaimed = true;
         urd.carrotClaimed = true;
     }
