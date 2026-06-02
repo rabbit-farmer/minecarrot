@@ -58,7 +58,6 @@ abstract contract FarmingProtocolStorage is Ownable2Step, ReentrancyGuardTransie
             protocolRevenueBalance += fee;
         } else {
             referralClaimable[referrer] += fee;
-            emit ReferralAccrued(referrer, fee);
         }
     }
 }

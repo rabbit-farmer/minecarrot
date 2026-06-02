@@ -1,7 +1,7 @@
 # MineCarrot
 
 MineCarrot is a mining protocol on MegaETH. The protocol is built around farming primitives — seeding, harvesting, and staking.  
-There is no admin fee. The only fee is a 1% referral fee, open to anyone who brings in growth.
+There is no admin fee. A 1% referral fee is open to anyone who brings in growth.
 
 ## Contracts
 
@@ -9,7 +9,7 @@ There is no admin fee. The only fee is a 1% referral fee, open to anyone who bri
 - [`CarrotToken`](src/CarrotToken.sol) - ERC20 with 5M hard cap.
 - [`Staking`](src/Staking.sol) - CARROT staking with Synthetix-style yield. Ownerless; `distributeYield` is permissionless.
 - [`Treasury`](src/Treasury.sol) - Pulls protocol revenue, buys back CARROT via Kumbaya
-- [`AutoFarmer`](src/AutoFarmer.sol) - Per-user automation. Ownerless. Each user picks their own executor and authorizes via `FarmingProtocol.setDelegate`.
+- [`AutoFarmer`](src/AutoFarmer.sol) - Per-user automation. Users authorize it via `FarmingProtocol.setDelegate`.
 
 ## FarmingProtocol Modules
 
@@ -22,6 +22,6 @@ There is no admin fee. The only fee is a 1% referral fee, open to anyone who bri
 
 ## Interfaces
 
-- [`IDrandOracleQuicknet`](src/farming/IDrandOracleQuicknet.sol) - MegaETH native VRF interface.
+- [`IDrandOracleQuicknet`](src/interfaces/IDrandOracleQuicknet.sol) - MegaETH native VRF interface.
 - [`IFarmingProtocol`](src/interfaces/IFarmingProtocol.sol)
 - [`IUniswapV3`](src/interfaces/IUniswapV3.sol) - Uniswap V3-spec router/pool interfaces + minimal TWAP math (TickMath, FullMath, OracleLibrary). Used against Kumbaya's deployment on MegaETH (Kumbaya is a V3 fork — wire-compatible ABI, different pool init code hash + factory addresses).

@@ -14,14 +14,12 @@ abstract contract FarmingProtocolDelegate is FarmingProtocolPayouts {
             uint128 amount = userRewardData[msg.sender].unclaimedNative;
             if (amount > 0) {
                 userRewardData[msg.sender].unclaimedNative = 0;
-                emit NativeWithdrawn(msg.sender, amount);
                 (bool success,) = msg.sender.call{value: amount}("");
                 if (!success) revert TransferFailed();
             }
         }
 
         userState[msg.sender].delegate = delegate;
-        emit DelegateSet(msg.sender, delegate);
     }
 
     function seedFromDelegate(
@@ -50,8 +48,6 @@ abstract contract FarmingProtocolDelegate is FarmingProtocolPayouts {
 
         userRewardData[user].unclaimedNative = 0;
 
-        emit NativeWithdrawn(user, amount);
-
         (bool success,) = msg.sender.call{value: amount}("");
         if (!success) revert TransferFailed();
     }
@@ -61,7 +57,6 @@ abstract contract FarmingProtocolDelegate is FarmingProtocolPayouts {
 
         if (userState[msg.sender].delegate != address(0)) {
             userState[msg.sender].delegate = address(0);
-            emit DelegateSet(msg.sender, address(0));
         }
     }
 }

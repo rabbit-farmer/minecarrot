@@ -15,17 +15,7 @@ interface IFarmingProtocol {
 
     function withdrawNativeToDelegate(address user) external returns (uint128 amount);
 
-    function setDelegate(address delegate) external;
-
     function userState(address user) external view returns (address delegate, uint32 lastRound);
-
-    function claimReferral(address recipient) external;
-
-    function claimSettlerReward(address recipient) external;
-
-    function referralClaimable(address referrer) external view returns (uint128);
-
-    function settlerClaimable(address settler) external view returns (uint128);
 
     function withdrawProtocolRevenue() external;
 
@@ -33,33 +23,12 @@ interface IFarmingProtocol {
 
     function treasury() external view returns (address);
 
-    function setTreasury(address newTreasury) external;
-
     function currentRound() external view returns (uint32);
 
-    // Keep in sync with the Round struct in FarmingProtocolTypes.
-    function rounds(uint32 roundId) external view returns (
-        uint40 startTime,
-        uint8 winningBlock,
-        RoundState state,
-        RewardMode mode,
-        bool carrotPotTriggered,
-        address singleWinner,
-        uint128 totalSeeded,
-        uint32 seederCount,
-        uint128 netPool,
-        uint128 carrotReward
-    );
+    function getRoundState(uint32 roundId) external view returns (uint40 startTime, RoundState state);
 
     function roundClaimStatus(uint32 roundId, address user) external view returns (
         bool nativeClaimed,
         bool carrotClaimed
-    );
-
-    function userRewardData(address user) external view returns (
-        uint128 unclaimedNative,
-        uint128 unclaimedCarrot,
-        uint128 rewardIndex,
-        uint128 accumulatedHarvested
     );
 }

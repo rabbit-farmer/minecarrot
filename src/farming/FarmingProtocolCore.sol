@@ -130,7 +130,6 @@ abstract contract FarmingProtocolCore is FarmingProtocolStorage {
             revenueAdd = protocolFee - settlerReward;
             if (settlerReward > 0) {
                 settlerClaimable[msg.sender] += settlerReward;
-                emit SettlerRewardAccrued(roundId, msg.sender, settlerReward);
             }
             netPool = totalDep - protocolFee;
         }
@@ -316,7 +315,6 @@ abstract contract FarmingProtocolCore is FarmingProtocolStorage {
             urd.carrotClaimed = true;
             if (refundAmount == 0) return;
             userRewardData[user].unclaimedNative += refundAmount;
-            emit EmergencyRefund(roundId, user, refundAmount);
             return;
         }
 
@@ -337,7 +335,6 @@ abstract contract FarmingProtocolCore is FarmingProtocolStorage {
         if (!nativeClaimed) {
             uint128 nativeReward = uint128((uint256(round.netPool) * userSeededOnWinner) / winnerTotal);
             rewardData.unclaimedNative += nativeReward;
-            emit NativeClaimed(roundId, user, nativeReward);
         }
 
         if (!carrotClaimed) {

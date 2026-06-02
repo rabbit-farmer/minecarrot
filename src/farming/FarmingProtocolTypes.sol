@@ -131,26 +131,6 @@ event RoundResolved(
 
 event CarrotClaimed(address indexed user, uint128 amount, uint128 harvestingFee);
 
-event NativeClaimed(
-    uint32 indexed roundId,
-    address indexed user,
-    uint128 amount
-);
-
-event NativeWithdrawn(address indexed user, uint128 amount);
-
-event HarvestedCarrotDistributed(uint128 amount, uint128 newGlobalIndex);
-
 event ProtocolRevenueWithdrawn(address indexed treasury, uint128 amount);
-event TreasurySet(address indexed oldTreasury, address indexed newTreasury);
-
-event DelegateSet(address indexed user, address indexed delegate);
-
-event ReferralAccrued(address indexed referrer, uint128 amount);
-event ReferralClaimed(address indexed referrer, address indexed recipient, uint128 amount);
-
-event SettlerRewardAccrued(uint32 indexed roundId, address indexed settler, uint128 amount);
-event SettlerRewardClaimed(address indexed settler, address indexed recipient, uint128 amount);
 
 event EmergencySkip(uint32 indexed roundId);
-event EmergencyRefund(uint32 indexed roundId, address indexed user, uint128 amount);

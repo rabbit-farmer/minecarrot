@@ -24,9 +24,7 @@ abstract contract FarmingProtocolPayouts is FarmingProtocolCore {
 
     function setTreasury(address newTreasury) external onlyOwner {
         if (newTreasury == address(0)) revert ZeroAddress();
-        address old = treasury;
         treasury = newTreasury;
-        emit TreasurySet(old, newTreasury);
     }
 
     function claimReferral(address recipient) external nonReentrant {
@@ -36,8 +34,6 @@ abstract contract FarmingProtocolPayouts is FarmingProtocolCore {
         if (amount == 0) revert NothingToClaim();
 
         referralClaimable[msg.sender] = 0;
-
-        emit ReferralClaimed(msg.sender, recipient, amount);
 
         (bool success,) = recipient.call{value: amount}("");
         if (!success) revert TransferFailed();
@@ -51,8 +47,6 @@ abstract contract FarmingProtocolPayouts is FarmingProtocolCore {
 
         settlerClaimable[msg.sender] = 0;
 
-        emit SettlerRewardClaimed(msg.sender, recipient, amount);
-
         (bool success,) = recipient.call{value: amount}("");
         if (!success) revert TransferFailed();
     }
@@ -64,8 +58,6 @@ abstract contract FarmingProtocolPayouts is FarmingProtocolCore {
         if (amount == 0) revert NothingToClaim();
 
         userRewardData[msg.sender].unclaimedNative = 0;
-
-        emit NativeWithdrawn(msg.sender, amount);
 
         (bool success,) = msg.sender.call{value: amount}("");
         if (!success) revert TransferFailed();
@@ -88,7 +80,6 @@ abstract contract FarmingProtocolPayouts is FarmingProtocolCore {
         bool didNative;
         if (nativeAmount > 0) {
             rewardData.unclaimedNative = 0;
-            emit NativeWithdrawn(user, nativeAmount);
             (bool success,) = user.call{value: nativeAmount}("");
             if (!success) revert TransferFailed();
             didNative = true;
@@ -141,7 +132,6 @@ abstract contract FarmingProtocolPayouts is FarmingProtocolCore {
         }
 
         globalRewardIndex = uint128(newGlobalIndex);
-        emit HarvestedCarrotDistributed(harvestingFee, globalRewardIndex);
     }
 
     function _burnUndistributableHarvestingFee(uint128 harvestingFee) internal {

@@ -68,4 +68,10 @@ abstract contract FarmingProtocolView is FarmingProtocolStorage {
         UserRoundData storage urd = userRoundData[roundId][user];
         return (urd.nativeClaimed, urd.carrotClaimed);
     }
+
+    // Reads only slot 0 (startTime + state) vs the full 3-slot rounds() getter.
+    function getRoundState(uint32 roundId) external view returns (uint40 startTime, RoundState state) {
+        Round storage round = rounds[roundId];
+        return (round.startTime, round.state);
+    }
 }

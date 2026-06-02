@@ -17,16 +17,12 @@ contract Staking is ReentrancyGuardTransient {
     uint256 public totalStaked;
     uint256 public rewardPerTokenStored;
 
-    struct UserStake {
-        uint128 balance;
-    }
-
     struct UnstakeRequest {
         uint128 amount;
         uint64 availableAt;
     }
 
-    mapping(address => UserStake) public userStake;
+    mapping(address => uint128) public stakedBalance;
     mapping(address => UnstakeRequest) public unstakeRequests;
     mapping(address => uint256) public userRewardPerTokenPaid;
     mapping(address => uint256) public rewards;
@@ -59,10 +55,6 @@ contract Staking is ReentrancyGuardTransient {
         carrotToken = CarrotToken(_carrotToken);
     }
 
-    function stakedBalance(address user) external view returns (uint256) {
-        return userStake[user].balance;
-    }
-
     function stake(uint256 amount) external nonReentrant updateReward(msg.sender) {
         _stake(msg.sender, amount);
     }
@@ -90,9 +82,8 @@ contract Staking is ReentrancyGuardTransient {
     function _stake(address user, uint256 amount) internal {
         if (amount == 0) revert ZeroAmount();
 
-        UserStake storage us = userStake[user];
         unchecked {
-            us.balance = us.balance + uint128(amount);
+            stakedBalance[user] = stakedBalance[user] + uint128(amount);
             totalStaked += amount;
         }
 
@@ -104,7 +95,7 @@ contract Staking is ReentrancyGuardTransient {
     function requestUnstake(uint128 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
         if (unstakeRequests[msg.sender].amount != 0) revert ActiveRequestExists();
-        if (amount > userStake[msg.sender].balance) revert RequestExceedsBalance();
+        if (amount > stakedBalance[msg.sender]) revert RequestExceedsBalance();
 
         uint64 availableAt = uint64(block.timestamp + UNSTAKE_COOLDOWN);
         unstakeRequests[msg.sender] = UnstakeRequest({amount: amount, availableAt: availableAt});
@@ -128,9 +119,8 @@ contract Staking is ReentrancyGuardTransient {
 
         delete unstakeRequests[msg.sender];
 
-        UserStake storage us = userStake[msg.sender];
         unchecked {
-            us.balance = us.balance - req.amount;
+            stakedBalance[msg.sender] = stakedBalance[msg.sender] - req.amount;
             totalStaked -= req.amount;
         }
 
@@ -163,7 +153,7 @@ contract Staking is ReentrancyGuardTransient {
 
     function earned(address account) public view returns (uint256) {
         return
-            (uint256(userStake[account].balance) *
+            (uint256(stakedBalance[account]) *
                 (rewardPerTokenStored - userRewardPerTokenPaid[account])) /
             PRECISION +
             rewards[account];

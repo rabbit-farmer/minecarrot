@@ -2,28 +2,27 @@
 pragma solidity ^0.8.30;
 
 import "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 import "./interfaces/IFarmingProtocol.sol";
 import "./farming/FarmingProtocolTypes.sol";
 
-contract AutoFarmer is ReentrancyGuardTransient {
+contract AutoFarmer is ReentrancyGuardTransient, Ownable {
     enum Strategy {
         RANDOM,
         PREFERRED
     }
 
     struct Config {
-        address authority;
         Strategy strategy;
         bool autoReload;
         bool active;
         uint32 farmMask;
         uint24 lastSeededRound;
-        uint16 remainingRounds;
-        uint128 balance;
-        uint128 amountPerFarm;
-        address executor;
+        uint32 remainingRounds;
         uint96 fee;
         address referrer;
+        uint128 balance;
+        uint128 amountPerFarm;
     }
 
     error ConfigNotActive();
@@ -42,16 +41,16 @@ contract AutoFarmer is ReentrancyGuardTransient {
 
     event ConfigUpdated(
         address indexed authority,
-        address indexed executor,
         address indexed referrer,
         uint128 amountPerFarm,
         uint32 farmMask,
         Strategy strategy,
         bool autoReload,
         uint128 initialBalance,
-        uint16 initialRounds,
+        uint32 initialRounds,
         uint96 fee
     );
+    event ExecutorUpdated(address indexed oldExecutor, address indexed newExecutor);
     event Funded(address indexed authority, uint128 amount, uint128 newBalance);
     event Withdrawn(address indexed authority, uint128 amount, uint128 newBalance);
     event Stopped(
@@ -59,16 +58,6 @@ contract AutoFarmer is ReentrancyGuardTransient {
         uint128 refundedBalance,
         uint128 refundedFeeBalance
     );
-    event ExecutedFor(
-        uint32 indexed roundId,
-        address indexed authority,
-        address indexed executor,
-        uint8[] farmIds,
-        uint128 amountPerFarm,
-        uint96 executorFee
-    );
-    event Reloaded(address indexed authority, uint128 amount);
-    event RoundsAdded(address indexed authority, uint16 addedRounds, uint16 newRemainingRounds);
     event BatchSeedFailed(address indexed user, bytes reason);
     event BatchSeedStopped(uint256 stoppedAtIndex, uint256 totalUsers);
     event RefundQueued(address indexed authority, uint128 amount, uint128 newPendingRefund);
@@ -77,6 +66,7 @@ contract AutoFarmer is ReentrancyGuardTransient {
     event ActiveUserRemoved(address indexed authority);
 
     IFarmingProtocol public immutable farmingProtocol;
+    address public executor;
 
     mapping(address => Config) internal configs;
     mapping(address => uint128) public pendingRefunds;
@@ -88,9 +78,17 @@ contract AutoFarmer is ReentrancyGuardTransient {
     uint256 public constant MIN_GAS_FOR_BATCH = 2_000_000;
     uint256 public constant MIN_GAS_RESERVE = 100_000;
 
-    constructor(address _farmingProtocol) {
+    constructor(address _farmingProtocol, address _executor) Ownable(msg.sender) {
         if (_farmingProtocol == address(0)) revert ZeroAddress();
+        if (_executor == address(0)) revert ZeroAddress();
         farmingProtocol = IFarmingProtocol(_farmingProtocol);
+        executor = _executor;
+    }
+
+    function setExecutor(address newExecutor) external onlyOwner {
+        if (newExecutor == address(0)) revert ZeroAddress();
+        emit ExecutorUpdated(executor, newExecutor);
+        executor = newExecutor;
     }
 
     function setConfig(
@@ -98,8 +96,7 @@ contract AutoFarmer is ReentrancyGuardTransient {
         uint32 farmMask,
         Strategy strategy,
         bool autoReload,
-        uint16 rounds,
-        address executor,
+        uint32 rounds,
         uint96 fee,
         address referrer
     ) external payable nonReentrant {
@@ -108,28 +105,24 @@ contract AutoFarmer is ReentrancyGuardTransient {
         if (strategy == Strategy.PREFERRED && farmMask == 0) revert InvalidFarmMask();
         if (farmMask > ((1 << GRID_SIZE) - 1)) revert InvalidFarmMask();
         if (rounds == 0) revert NoRoundsRemaining();
-        if (executor == address(0)) revert ZeroAddress();
 
         configs[msg.sender] = Config({
-            authority: msg.sender,
             strategy: strategy,
             autoReload: autoReload,
             active: true,
             farmMask: farmMask,
             lastSeededRound: 0,
             remainingRounds: rounds,
-            balance: uint128(msg.value),
-            amountPerFarm: amountPerFarm,
-            executor: executor,
             fee: fee,
-            referrer: referrer
+            referrer: referrer,
+            balance: uint128(msg.value),
+            amountPerFarm: amountPerFarm
         });
 
         _addToActiveUsers(msg.sender);
 
         emit ConfigUpdated(
             msg.sender,
-            executor,
             referrer,
             amountPerFarm,
             farmMask,
@@ -165,29 +158,20 @@ contract AutoFarmer is ReentrancyGuardTransient {
         if (!success) revert TransferFailed();
     }
 
-    function addRounds(uint16 additionalRounds) external nonReentrant {
-        Config storage cfg = configs[msg.sender];
-        if (!cfg.active) revert ConfigNotFound();
-        if (additionalRounds == 0) revert NoRoundsRemaining();
-
-        cfg.remainingRounds += additionalRounds;
-        emit RoundsAdded(msg.sender, additionalRounds, cfg.remainingRounds);
-    }
-
     function stop() external nonReentrant {
         _stop(msg.sender);
     }
 
     function stopFor(address user) external nonReentrant {
-        if (msg.sender != configs[user].executor) revert NotExecutor();
+        if (msg.sender != executor) revert NotExecutor();
         _stop(user);
     }
 
     function batchStopFor(address[] calldata users) external nonReentrant {
+        if (msg.sender != executor) revert NotExecutor();
         for (uint256 i = 0; i < users.length; i++) {
             Config storage cfg = configs[users[i]];
             if (!cfg.active) continue;
-            if (msg.sender != cfg.executor) continue;
             this.stopForBatch(users[i]);
         }
     }
@@ -232,7 +216,7 @@ contract AutoFarmer is ReentrancyGuardTransient {
     }
 
     function seedFor(address user) external nonReentrant {
-        if (msg.sender != configs[user].executor) revert NotExecutor();
+        if (msg.sender != executor) revert NotExecutor();
         uint96 fee = _executeSeed(user);
 
         if (fee > 0) {
@@ -242,6 +226,7 @@ contract AutoFarmer is ReentrancyGuardTransient {
     }
 
     function batchSeed(address[] calldata users) external nonReentrant {
+        if (msg.sender != executor) revert NotExecutor();
         if (gasleft() < MIN_GAS_FOR_BATCH) revert InsufficientBatchGas();
 
         uint256 totalFees = 0;
@@ -252,8 +237,6 @@ contract AutoFarmer is ReentrancyGuardTransient {
                 emit BatchSeedStopped(i, users.length);
                 break;
             }
-
-            if (configs[users[i]].executor != msg.sender) continue;
 
             uint256 gasToForward = gasleft() - reserve;
             try this.seedForInternal{gas: gasToForward}(users[i]) returns (uint96 fee) {
@@ -315,8 +298,6 @@ contract AutoFarmer is ReentrancyGuardTransient {
             user, seedFarms, cfg.amountPerFarm, cfg.referrer
         );
 
-        emit ExecutedFor(roundId, user, cfg.executor, seedFarms, cfg.amountPerFarm, fee);
-
         return fee;
     }
 
@@ -333,7 +314,7 @@ contract AutoFarmer is ReentrancyGuardTransient {
     }
 
     function _getRoundState(uint32 roundId) internal view returns (uint40 startTime, RoundState state) {
-        (startTime,, state,,,,,,,) = farmingProtocol.rounds(roundId);
+        return farmingProtocol.getRoundState(roundId);
     }
 
     function _autoCheckpointAndReload(address user, uint32 roundId, Config storage cfg) internal {
@@ -356,7 +337,6 @@ contract AutoFarmer is ReentrancyGuardTransient {
 
                         if (receivedAmount > 0) {
                             cfg.balance += receivedAmount;
-                            emit Reloaded(user, receivedAmount);
                         }
                     }
                 }
